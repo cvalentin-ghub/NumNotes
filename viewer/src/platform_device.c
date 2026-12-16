@@ -145,6 +145,12 @@ ENTRY_POINT int main(int argc, char *argv[]) {
     app_event(ev, nn_millis());
     app_render();
   }
+  /* The firmware keeps its calculation memory inside the RAM it lends to
+   * external apps, and only resets it after the app returns. Left over
+   * picture data there made the built-in apps crash (restarting the
+   * calculator) after viewing pages; a zeroed area is safe. Nothing in the
+   * app is used after this point. */
+  memset(&_heap_start, 0, (size_t)(&_heap_end - &_heap_start));
   return 0;
 }
 
