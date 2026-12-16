@@ -22,6 +22,8 @@ static uint16_t *s_band;
 static bool s_exit;
 static bool s_broken;
 static uint32_t s_now;
+/* Backlight level to restore after the kernel wakes the calculator up. */
+static int s_brightness;
 static char s_toast[48];
 static uint32_t s_toast_until;
 static nn_place_t s_history[HISTORY_MAX];
@@ -148,6 +150,7 @@ bool app_boot(const uint8_t *bundle, uint32_t size, const uint8_t *store,
               uint32_t store_base, void *heap, void *heap_end) {
   s_depth = 0;
   s_exit = false;
+  s_brightness = nn_brightness();
   s_history_len = 0;
   s_toast_until = 0;
   nn_mem_init(heap, heap_end);
@@ -299,8 +302,12 @@ void app_event(int ev, uint32_t now) {
     return;
   }
   if (ev == EV_ONOFF) {
-    store_save();
-    nn_suspend();
+    /* The kernel has already suspended and woken the calculator by the time
+     * this event arrives: it is a "just woke up" notice, not a request to
+     * turn off. Suspending again here put the device back to sleep on every
+     * wake-up. The LCD lost its frame memory, so redraw everything and put
+     * the backlight back where it was. */
+    nn_set_brightness(s_brightness);
     app_invalidate();
     return;
   }
@@ -397,7 +404,8 @@ void app_menu_action(screen_t *menu, int action) {
     case ACT_BRIGHTER:
     case ACT_DIMMER: {
       int level = nn_brightness() + (action == ACT_BRIGHTER ? 16 : -16);
-      nn_set_brightness(NN_CLAMP(level, 16, 240));
+      s_brightness = NN_CLAMP(level, 16, 240);
+      nn_set_brightness(s_brightness);
       break;
     }
     case ACT_HELP: app_push(SCR_HELP); break;
